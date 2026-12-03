@@ -82,7 +82,17 @@ func (b *Builder) WriteAttachments(w io.Writer) (err error) {
 		fileHeader := fmt.Sprintf("\r\n--%s\r\n", delimeter)
 		fileHeader += "Content-Type: " + attachment.contentType + "; charset=\"utf-8\"\r\n"
 		fileHeader += "Content-Transfer-Encoding: base64\r\n"
-		fileHeader += "Content-Disposition: attachment;filename*=utf-8''" + url.PathEscape(attachment.filename) + "\r\n\r\n"
+		fallbackFilename := strings.Map(func(r rune) rune {
+			if r < 0x20 || r > 0x7e {
+				return '_'
+			}
+			return r
+		}, attachment.filename)
+		contentDisposition := mime.FormatMediaType("attachment", map[string]string{"filename": fallbackFilename})
+		if contentDisposition == "" {
+			contentDisposition = `attachment; filename="attachment"`
+		}
+		fileHeader += "Content-Disposition: " + contentDisposition + "; filename*=utf-8''" + url.PathEscape(attachment.filename) + "\r\n\r\n"
 		_, err = w.Write([]byte(fileHeader))
 		if err != nil {
 			return err
